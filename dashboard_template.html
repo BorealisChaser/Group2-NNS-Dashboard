@@ -1,0 +1,1013 @@
+<title>Regional Nutrition Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: wireframe board. Filter bar on top, KPI strip, then a 2-column grid (map + ranking | population groups), dietary chart full width, storyboard notes below. Dashed blue = wireframe annotations. */
+:root{
+  --bg:#11161c; --surface:#19212a; --ink:#e7ecf1; --muted:#9aa7b4; --line:#2c3642; --soft:#222b35;
+  --accent:#7db7e3; --accent-soft:#1d3346; --note:#8fb0ff; --note-bg:#1a2440;
+  /* map severity scale: yellow (very low) to red (very high) */
+  --c1:#f3ea1f; --c2:#f9b04e; --c3:#f07e2a; --c4:#e2401c; --c5:#7a0c1f; --nodata:#2a323c;
+  --k4:#2c6fb7;
+  --nat:#6b7785; --reg:#dfe7ee; --warn:#ffb951; --warn-bg:#3a2a10; --ok:#6fd3a0; --ok-bg:#16332a;
+  --f-display:"Archivo","Segoe UI",system-ui,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --surface:#19212a; --ink:#e7ecf1; --muted:#9aa7b4; --line:#2c3642; --soft:#222b35;
+  --accent:#7db7e3; --accent-soft:#1d3346; --note:#8fb0ff; --note-bg:#1a2440;
+  --c1:#f3ea1f; --c2:#f9b04e; --c3:#f07e2a; --c4:#e2401c; --c5:#7a0c1f; --nodata:#2a323c;
+  --nat:#6b7785; --reg:#dfe7ee; --warn:#ffb951; --warn-bg:#3a2a10; --ok:#6fd3a0; --ok-bg:#16332a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#19212a; --ink:#e7ecf1; --muted:#9aa7b4; --line:#2c3642; --soft:#222b35;
+  --accent:#7db7e3; --accent-soft:#1d3346; --note:#8fb0ff; --note-bg:#1a2440;
+  --c1:#f3ea1f; --c2:#f9b04e; --c3:#f07e2a; --c4:#e2401c; --c5:#7a0c1f; --nodata:#2a323c;
+  --nat:#6b7785; --reg:#dfe7ee; --warn:#ffb951; --warn-bg:#3a2a10; --ok:#6fd3a0; --ok-bg:#16332a;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(22px,3vw,30px);font-weight:800}
+h2{font-size:17px;font-weight:700}
+h3{font-size:14px;font-weight:700}
+.eyebrow{font:500 11px/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-mono)}
+.num{font-variant-numeric:tabular-nums}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start;justify-content:space-between}
+.top > div{flex:1 1 380px;min-width:0}
+.top p{margin:8px 0 0;color:var(--muted);font-size:clamp(15px,1.5vw,19px);line-height:1.55}
+.top h1{font-size:clamp(26px,3.6vw,44px);margin-top:4px}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--note);width:16px;height:16px}
+
+/* filter bar */
+.filters{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.field .lbl{font:500 11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--soft)}
+.seg button{font:600 13px/1 var(--f-body);color:var(--ink);background:transparent;border:0;padding:8px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.seg button:disabled{color:var(--muted);opacity:.55;cursor:not-allowed;text-decoration:line-through dotted}
+select{font:600 13px/1 var(--f-body);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:8px 28px 8px 10px;max-width:100%}
+.btn{font:600 13px/1 var(--f-body);color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:7px;padding:8px 12px;cursor:pointer}
+.btn:hover{background:var(--accent-soft)}
+button:focus-visible,select:focus-visible,.rank-row:focus-visible,path.reg:focus-visible{outline:2px solid var(--note);outline-offset:2px}
+
+/* annotation notes */
+.note{border:1.5px dashed var(--note);background:var(--note-bg);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;display:flex;gap:8px;align-items:flex-start}
+.note .pin{flex:none;width:20px;height:20px;border-radius:50%;background:var(--note);color:var(--surface);font:600 11px/20px var(--f-mono);text-align:center}
+body.no-notes .note{display:none}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi .v{font:700 26px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:600 12px/1 var(--f-body);padding:5px 8px;border-radius:999px;border:1px solid var(--line);width:fit-content}
+.chip .sw{width:10px;height:10px;border-radius:2px}
+.chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.delta-up{color:var(--c4)} .delta-down{color:var(--ok)}
+
+/* grid */
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-h{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}
+.card-h .sub{font-size:13px;color:var(--muted)}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
+.map svg{width:100%;height:auto;display:block;max-height:640px}
+path.reg{stroke:var(--surface);stroke-width:.9;cursor:pointer;transition:opacity .15s}
+path.reg:hover{stroke:var(--ink);stroke-width:1.4}
+path.reg.sel{stroke:var(--ink);stroke-width:2.4}
+svg.dim path.reg:not(.sel):not(.hl){opacity:.45}
+path.reg.hl{stroke:var(--ink);stroke-width:1.6}
+.maplbl{font:500 13px var(--f-mono);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.maplbl.on{font:700 15px var(--f-body);fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12.5px;line-height:1.35;padding:7px 9px;border-radius:6px;z-index:20;max-width:240px;opacity:0;transition:opacity .1s}
+.tip b{font-weight:700}
+
+/* ranking */
+.rank{display:flex;flex-direction:column;gap:2px}
+.rank-head{display:flex;justify-content:space-between;font:600 13.5px/1.1 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);padding:0 4px 8px}
+.rank-cap{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);padding:0 4px 10px}
+.rank-cap .lbl{display:flex;align-items:center;gap:8px}
+.rank-cap .val{text-align:right;font-variant-numeric:tabular-nums}
+.rank-cap .dash{height:16px}
+.rank-cap .dash{width:0;height:12px;border-left:1.5px dashed var(--ink);opacity:.6}
+.rank-row{display:grid;grid-template-columns:62px minmax(0,1fr) 44px;gap:8px;align-items:center;padding:3px 4px;border-radius:5px;cursor:pointer;font-size:12.5px}
+.rank-row:hover,.rank-row.hl{background:var(--soft)}
+.rank-row.sel{background:var(--accent-soft);font-weight:700}
+.rank-row .bar{position:relative;height:12px;background:transparent}
+.rank-row .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.rank-row .bar .nat{position:absolute;top:-3px;bottom:-3px;width:0;border-left:1.5px dashed var(--ink);opacity:.6}
+.rank-row .val{text-align:right;font-variant-numeric:tabular-nums}
+.rank-row .small{color:var(--warn);font-size:10px;margin-left:2px}
+
+/* charts */
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--ink);font-family:var(--f-body)}
+.chart .ax{fill:var(--muted);font-size:11px}
+.chart .grp{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;fill:var(--muted)}
+.chart .grid line{stroke:var(--line)}
+.keyrow{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.keyrow span{display:inline-flex;align-items:center;gap:6px}
+.keyrow [hidden]{display:none}
+/* "how to read / what to look for" guides under each chart title */
+.guide{background:var(--accent-soft);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.5}
+.guide p{margin:0}
+.guide b{color:var(--accent)}
+/* auto-generated insights under the dietary chart */
+.insights{border:1px solid var(--line);border-left:4px solid var(--k4);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.insights[hidden]{display:none}
+.insights h3{font-size:15px}
+.insights ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.5}
+.insights li::marker{color:var(--k4)}
+.insights .note2{margin:0;font-size:12.5px;color:var(--muted)}
+/* key concepts panel in the header */
+.concepts{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;flex:1 1 360px;max-width:560px;min-width:0}
+.concepts h2{font-size:14px;margin-bottom:6px}
+.concepts dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:13px;line-height:1.4}
+.concepts dt{font-weight:700}
+.concepts dd{margin:0;color:var(--muted)}
+.keyrow i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.keyrow i.hatchkey{background:repeating-linear-gradient(45deg,var(--nat) 0 2px,var(--surface) 2px 4px)}
+.illus{font:500 10.5px/1 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--warn);background:var(--warn-bg);padding:4px 6px;border-radius:4px}
+.real{font:500 10.5px/1 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ok);background:var(--ok-bg);padding:4px 6px;border-radius:4px}
+
+/* chart 3 small multiples */
+.mult{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:10px 10px 4px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.panel .ph{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13.5px}
+.panel .ph .muted{font-size:11.5px}
+.panel svg{width:100%;height:auto;display:block}
+.panel text{fill:var(--ink);font-family:var(--f-body)}
+.panel .ax{fill:var(--muted)}
+.diff{font:600 11.5px/1 var(--f-body);padding:4px 7px;border-radius:999px;width:fit-content;background:var(--soft);color:var(--muted)}
+.diff.lo{color:var(--k4)}
+.diff.hi{color:var(--accent)}
+@media (max-width:900px){.mult{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+
+
+
+/* left column: compact filters on top of the map (map keeps full width) */
+.leftcol{display:flex;flex-direction:column;gap:12px;min-width:0}
+.filters.side-filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:10px 12px}
+.side-filters .seg button{padding:7px 9px;font-size:12.5px;white-space:nowrap}
+.side-filters .field{gap:4px}
+.side-filters select{width:100%;min-width:190px;font-size:12.5px;padding:6px 4px 6px 6px;text-overflow:ellipsis}
+.side-filters .btn{padding:7px 10px;font-size:12.5px;white-space:nowrap;align-self:end}
+.side-filters .rowbreak{display:none}
+/* filter grid: as wide as the age buttons, so the Region dropdown ends where "Older persons" ends */
+.fgrid{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px 14px;align-items:end;width:max-content;max-width:100%}
+.fgrid .fage{grid-column:1/-1}
+.fgrid #resetBtn{grid-column:1/-1;justify-self:start}
+.fgrid #regSel{min-width:0}
+
+.legend .bnote{flex-basis:100%;margin-top:2px;font-size:11.5px}
+.grid{align-items:start}
+
+/* collapsible guides + insights */
+details.guide,details.insights{display:block;padding:0}
+details.guide>summary,details.insights>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;font-weight:700;font-size:13.5px}
+details.guide>summary{color:var(--accent)}
+details.insights>summary{font-size:15px}
+details.guide>summary::-webkit-details-marker,details.insights>summary::-webkit-details-marker{display:none}
+details.guide>summary::after,details.insights>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s;flex:none}
+details.guide[open]>summary::after,details.insights[open]>summary::after{transform:rotate(-135deg)}
+details.guide>summary:focus-visible,details.insights>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.guide>p{margin:0 12px 8px}
+details.guide>p:last-child{margin-bottom:10px}
+details.insights>ul{margin:0 16px 12px;padding-left:18px}
+
+/* collapsible cards */
+details.acc{gap:0;padding:0}
+details.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:6px 14px;padding:12px 16px;border-radius:12px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary h2{margin:0}
+details.acc>summary .sub{font-size:13px;color:var(--muted);margin-left:auto}
+details.acc>summary:focus-visible,.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.acc .chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);align-self:center;flex:none;transition:transform .15s;margin-left:6px}
+details.acc:not(:has(.sub))>summary h2{flex:1}
+details.acc[open] .chev{transform:rotate(-135deg)}
+details.acc[open]>summary{border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
+details.acc>:not(summary){margin:12px 16px 14px}
+details.acc>p{margin:12px 16px 0}
+/* tabs */
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.side .tabs{flex-wrap:nowrap}
+.side .tabs button{flex:1;font-size:13px;padding:10px 8px}
+.side .mult{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.panel .ph{flex-wrap:wrap}
+/* fitLayout() pads ranking rows when the tab next to the map is taller, so neither column leaves dead space */
+.rank-row{padding-block:calc(3px + var(--rowpad,0px))}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line)}
+.tabs button{font:600 14px/1.2 var(--f-body);color:var(--muted);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 14px;cursor:pointer;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+[role="tabpanel"][hidden]{display:none}
+
+/* storyboard */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:s}
+.step{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.step .n{font:600 11px/1 var(--f-mono);color:var(--accent);letter-spacing:.06em}
+.step p{margin:0;font-size:13.5px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.y{color:var(--ok);font-weight:700} td.n{color:var(--muted)}
+ul.clean{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+ul.clean li::marker{color:var(--accent)}
+.foot{font-size:12px;color:var(--muted)}
+
+@media (max-width:1060px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.mapwrap,.two{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.side .mult{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.flow{grid-template-columns:minmax(0,1fr)}.kpi .v{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">DATA101 · Group 2 · Interactive dashboard</div>
+      <h1>Regional Nutritional Status in the Philippines</h1>
+      <p>An interactive dashboard to support the National Nutrition Council (NNC) in identifying priority areas, vulnerable population groups, and differences in dietary intake across life stages to inform nutrition planning and policy development.</p>
+      <p>Data source: 2023 National Nutrition Survey (NNS), DOST-FNRI</p>
+    </div>
+    <aside class="concepts" aria-labelledby="kcTitle">
+      <h2 id="kcTitle">Key concepts</h2>
+      <dl>
+        <dt>Prevalence</dt><dd>Share (%) of people in a group who have the condition.</dd>
+        <dt>Stunting</dt><dd>Too short for one's age. A sign of long-term undernutrition.</dd>
+        <dt>Wasting / thinness</dt><dd>Too thin for one's height. A sign of recent or acute undernutrition.</dd>
+        <dt>Underweight</dt><dd>Too light for one's age (children up to 10).</dd>
+        <dt>Overweight / obese</dt><dd>Too heavy for one's height (high BMI).</dd>
+        <dt>CED</dt><dd>Chronic energy deficiency: adults with BMI below 18.5.</dd>
+        <dt>WHO severity level</dt><dd>WHO public-health thresholds that rate prevalence from very low to very high. Used only where WHO defines them (under-five stunting, wasting, underweight and overweight; adult CED). Other indicators use a relative color scale with no severity labels.</dd>
+      </dl>
+    </aside>
+  </header>
+
+  <!-- STORYBOARD: shown first so users know how to read the dashboard -->
+  <details class="card acc">
+    <summary><h2 id="sbTitle">How to use this dashboard</h2><span class="sub">National → regional → group → diet</span><span class="chev" aria-hidden="true"></span></summary>
+    <div class="flow">
+      <div class="step"><span class="n">STEP 1 · SELECT</span><h3>Choose a population and indicator</h3><p>Select a life stage, nutritional status indicator, and sex.</p></div>
+      <div class="step"><span class="n">STEP 2 · WHERE</span><h3>Identify priority areas</h3><p>Explore regional prevalence and compare estimates with the national figure.</p></div>
+      <div class="step"><span class="n">STEP 3 · WHO</span><h3>Identify vulnerable groups</h3><p>Examine differences by sex, age, residence, and wealth quintile.</p></div>
+      <div class="step"><span class="n">STEP 4 · EXPLORE</span><h3>Examine dietary intake</h3><p>Compare energy and nutrient intake across nutritional status groups.</p></div>
+    </div>
+  </details>
+
+  <!-- INDICATOR VALIDITY: moved up so users see which indicators apply before filtering -->
+  <details class="card acc">
+    <summary><h2 id="valTitle">Indicator validity by life stage</h2><span class="chev" aria-hidden="true"></span></summary>
+    <p class="muted" style="margin:0;font-size:13.5px">Each life stage uses its own nutritional indicators, so the indicator dropdown only offers the ones marked ✓ for the selected age group (as reported in the 2023 NNS).</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Life stage</th><th>Stunting</th><th>Wasting / thinness</th><th>Underweight</th><th>Overweight / obese</th><th>CED (BMI&lt;18.5)</th></tr></thead>
+      <tbody>
+        <tr><td>Preschool, 0–4</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td></tr>
+        <tr><td>School-age, 5–10</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td></tr>
+        <tr><td>Adolescents, 10–19</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td></tr>
+        <tr><td>Adults, 20–59</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+        <tr><td>Older persons, 60+</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+
+
+
+
+  <div class="grid">
+   <div class="leftcol">
+  <!-- FILTERS -->
+  <section class="filters side-filters" aria-label="Filters">
+   <div class="fgrid">
+    <div class="field fage">
+      <span class="lbl">Age group</span>
+      <div class="seg" id="ageSeg" role="group" aria-label="Age group"></div>
+    </div>
+    <div class="field">
+      <label for="indSel">Indicator</label>
+      <select id="indSel"></select>
+    </div>
+    <div class="field">
+      <span class="lbl">Sex</span>
+      <div class="seg" id="sexSeg" role="group" aria-label="Sex">
+        <button type="button" data-v="both" aria-pressed="true">Both</button>
+        <button type="button" data-v="m" aria-pressed="false">Male</button>
+        <button type="button" data-v="f" aria-pressed="false">Female</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="regSel">Region</label>
+      <select id="regSel"></select>
+    </div>
+    <button type="button" class="btn" id="resetBtn">Back to national view</button>
+   </div>
+  </section>
+    <!-- MAP -->
+    <section class="card" aria-labelledby="mapTitle">
+      <div class="card-h">
+        <h2 id="mapTitle">Where is prevalence highest?</h2>
+        <span class="sub" id="mapSub"></span>
+      </div>
+      <details class="guide"><summary>How to read this map</summary>
+        <p id="mapGuide"></p>
+        <p><b>What to look for:</b> dark regions and bars past the dashed line. Click one to explore it.</p>
+      </details>
+      <div class="mapwrap">
+        <div class="map" id="map"></div>
+        <div class="rank" id="rank"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+   </div>
+
+
+    <!-- TABBED: CHART 1 + CHART 2 -->
+    <div class="side">
+  <div class="tabs" role="tablist" aria-label="Analysis view">
+    <button type="button" role="tab" id="tab1" aria-controls="panel1" aria-selected="true">Which population groups are most affected?</button>
+    <button type="button" role="tab" id="tab2" aria-controls="panel2" aria-selected="false" tabindex="-1">How does dietary intake differ by nutritional status?</button>
+  </div>
+
+  <div id="panel1" role="tabpanel" aria-labelledby="tab1">
+    <section class="card" aria-labelledby="c1Title">
+      <div class="card-h">
+        <h2 id="c1Title">Which population groups are most affected?</h2>
+        <span class="sub" id="c1Sub"></span>
+      </div>
+      <details class="guide"><summary>How to read this chart</summary>
+        <p><b>How to read:</b> longer bar = more people in that group have the condition. Select a region to see its bars (colored) next to the Philippines (gray). The Sex bars always show both sexes.</p>
+        <p><b>What to look for:</b> the longest bars, and colored bars longer than gray (worse than national).</p>
+      </details>
+      <details class="insights" id="c1Insights"></details>
+      <div class="keyrow"><span><b id="c1Key">Colored bars = Philippines</b></span><span><i class="hatchkey"></i>Hatched = fewer than 50 people, interpret with caution</span></div>
+      <div class="chart" id="chart1"></div>
+    </section>
+  </div>
+
+  <!-- CHART 2 -->
+  <div id="panel2" role="tabpanel" aria-labelledby="tab2" hidden>
+  <section class="card" aria-labelledby="c2Title">
+    <div class="card-h">
+      <h2 id="c2Title">How does dietary intake differ by nutritional status?</h2>
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label for="cmpSel">Compare to</label>
+        <select id="cmpSel">
+</select>
+      </div>
+    </div>
+    <details class="guide"><summary>How to read this chart</summary>
+      <p><b>How to read:</b> each panel is one nutrient. Colored bar = malnourished group, gray bar = comparison group. The % shows how much less (−) or more (+) the malnourished group eats. Panels are ranked from the biggest decrease to the biggest increase (reversed for overweight).</p>
+      <p><b>What to look for:</b> large negative % = possible dietary gaps. Use "Compare to" to check region vs country.</p>
+    </details>
+    <details class="insights" id="c2Insights"></details>
+    <div class="keyrow"><span><i style="background:var(--k4)"></i><b id="c2GrpKey">Selected group</b></span><span><i style="background:var(--nat)"></i><span id="c2CmpKey">Philippines · Normal</span></span><span>Survey-weighted mean daily intake</span><span><i class="hatchkey"></i>Hatched = fewer than 30 people, interpret with caution</span></div>
+    <p class="muted" id="c2Hint" style="margin:0;font-size:13px" hidden>Select a region on the map to compare within that region or against the Philippines.</p>
+    <div class="mult" id="chart2"></div>
+  </section>
+  </div>
+    </div>
+  </div>
+
+  <!-- DATA SOURCE AND LIMITATIONS -->
+  <section class="card" aria-labelledby="dsTitle">
+    <h2 id="dsTitle">Data source and methodology</h2>
+    <div class="two">
+      <div>
+        <h3>Source</h3>
+        <p style="margin:4px 0 10px;font-size:13.5px">2023 National Nutrition Survey (NNS), Department of Science and Technology – Food and Nutrition Research Institute (DOST-FNRI).</p>
+        <h3>Survey components used</h3>
+        <ul class="clean" style="margin-top:6px">
+          <li><b>Anthropometric Survey</b>: height, weight and BMI, used for stunting, wasting/thinness, underweight, overweight/obesity and CED.</li>
+          <li><b>Socioeconomic Survey</b>: urban/rural residence and wealth quintile.</li>
+          <li><b>Individual Food Consumption Survey</b>: energy and nutrient intake per person.</li>
+        </ul>
+        <h3 style="margin-top:10px">Indicators</h3>
+        <p style="margin:4px 0 0;font-size:13.5px">Classified using WHO growth references for children and adolescents, and BMI cut-offs for adults (CED: BMI &lt; 18.5; overweight/obese: BMI ≥ 25).</p>
+      </div>
+      <div>
+        <h3>Limitations</h3>
+        <ul class="clean" style="margin-top:6px">
+          <li><b>Survey weights applied, no confidence intervals yet.</b> All figures are weighted point estimates (anthropometric weights for nutritional status, dietary weights for intake). Margins of error are not shown, so small differences between regions or groups may not be meaningful.</li>
+          <li><b>Small samples.</b> Regions marked ● have fewer than 300 respondents. Hatched bars are based on fewer than 50 people (groups) or 30 people (dietary), so treat them with caution.</li>
+          <li><b>"Normal" comparison group</b> in the dietary chart means people of the same life stage with none of that life stage's conditions.</li>
+          <li><b>WHO severity levels</b> are shown only for indicators and age groups where WHO defines them; other maps use a relative scale.</li>
+          <li><b>Association, not cause.</b> The survey is cross-sectional, and food intake is self-reported, so dietary gaps point to areas for further assessment, not causes.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">DATA101 Group 2. Survey-weighted estimates computed from the 2023 NNS merged dataset in NNS_dashboard_notebook.ipynb. Map boundaries: PSGC medium-resolution GeoJSON, dissolved to regions and simplified.</p>
+</div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script>
+const GEO = __GEO_JSON__;
+
+// All estimates come from data/nns_summary.json (computed in NNS_dashboard_notebook.ipynb from the 2023 NNS merged dataset).
+// DATA.prev[age][indicator][place][sex] = {all:[%, n], age:[[%, n] x3], res:[urban, rural], wealth:[Q1..Q5]}
+// DATA.diet[age][indicator or "normal"][place][sex] = [[8 nutrient means], n]      place = "PH" or a region code
+const DATA = __DATA_JSON__;
+const REGIONS = [
+  // geo code, short label, full name
+  ["1300000000","NCR","National Capital Region"],
+  ["1400000000","CAR","Cordillera Administrative Region"],
+  ["100000000","I","Region I · Ilocos Region"],
+  ["200000000","II","Region II · Cagayan Valley"],
+  ["300000000","III","Region III · Central Luzon"],
+  ["400000000","IV-A","Region IV-A · CALABARZON"],
+  ["1700000000","IV-B","Region IV-B · MIMAROPA"],
+  ["500000000","V","Region V · Bicol Region"],
+  ["600000000","VI","Region VI · Western Visayas"],
+  ["700000000","VII","Region VII · Central Visayas"],
+  ["800000000","VIII","Region VIII · Eastern Visayas"],
+  ["900000000","IX","Region IX · Zamboanga Peninsula"],
+  ["1000000000","X","Region X · Northern Mindanao"],
+  ["1100000000","XI","Region XI · Davao Region"],
+  ["1200000000","XII","Region XII · SOCCSKSARGEN"],
+  ["1600000000","XIII","Region XIII · Caraga"],
+  ["1900000000","BARMM","Bangsamoro (BARMM)"],
+];
+const SMALL_GROUP = 50, SMALL_DIET = 30;   // below these sample sizes, bars are hatched
+
+const AGES = [
+  {id:"pre", label:"Preschool children 0–4y", noun:"preschool children", bands:["0–11 mo","12–23 mo","24–59 mo"]},
+  {id:"sch", label:"School-age children 5–10y", noun:"school-age children", bands:["5–6 y","7–8 y","9–10 y"]},
+  {id:"ado", label:"Adolescents 10–19y", noun:"adolescents", bands:["10–12 y","13–15 y","16–19 y"]},
+  {id:"adu", label:"Adults 20–59y", noun:"adults", bands:["20–39 y","40–49 y","50–59 y"]},
+  {id:"old", label:"Older persons 60y+", noun:"older persons", bands:["60–69 y","70–79 y","80+ y"]},
+];
+// cuts + who: WHO public-health severity thresholds, set ONLY where WHO defines them for that indicator and age group.
+// Indicators without cuts use a relative sequential scale with no severity labels.
+const WHO_U5 = "WHO 2018 thresholds for children under 5", WHO_CED = "WHO 1995 thresholds for adult CED";
+const INDICATORS = {
+  pre:[
+    {id:"stunting", label:"Stunting (length/height-for-age)", short:"Stunted", cuts:[2.5,10,20,30], who:WHO_U5, kind:"under"},
+    {id:"wasting", label:"Wasting (weight-for-length/height)", short:"Wasted", cuts:[2.5,5,10,15], who:WHO_U5, kind:"under"},
+    {id:"underweight", label:"Underweight (weight-for-age)", short:"Underweight", cuts:[10,20,30], labels:["Low","Medium","High","Very high"], who:"WHO 1995 thresholds for underweight", kind:"under"},
+    {id:"overweight", label:"Overweight (weight-for-length/height)", short:"Overweight", cuts:[2.5,5,10,15], who:WHO_U5, kind:"over"},
+  ],
+  sch:[
+    {id:"stunting", label:"Stunting (height-for-age)", short:"Stunted", kind:"under"},
+    {id:"wasting", label:"Wasting / thinness (BMI-for-age)", short:"Wasted / thin", kind:"under"},
+    {id:"underweight", label:"Underweight (weight-for-age)", short:"Underweight", kind:"under"},
+    {id:"overweight", label:"Overweight / obese (BMI-for-age)", short:"Overweight / obese", kind:"over"},
+  ],
+  ado:[
+    {id:"stunting", label:"Stunting (height-for-age)", short:"Stunted", kind:"under"},
+    {id:"wasting", label:"Wasting / thinness (BMI-for-age)", short:"Wasted / thin", kind:"under"},
+    {id:"overweight", label:"Overweight / obese (BMI-for-age)", short:"Overweight / obese", kind:"over"},
+  ],
+  adu:[
+    {id:"ced", label:"Chronic energy deficiency (BMI < 18.5)", short:"CED", cuts:[5,10,20,40], who:WHO_CED, kind:"under"},
+    {id:"overweight", label:"Overweight / obese (BMI ≥ 25)", short:"Overweight / obese", kind:"over"},
+  ],
+  old:[
+    {id:"ced", label:"Chronic energy deficiency (BMI < 18.5)", short:"CED", kind:"under"},
+    {id:"overweight", label:"Overweight / obese (BMI ≥ 25)", short:"Overweight / obese", kind:"over"},
+  ],
+};
+// Map colors follow the NNS report style: yellow (lowest) -> orange -> red -> maroon (highest).
+// 4-class WHO scales (e.g. underweight, WHO 1995) skip the middle orange.
+const classColor = (k, n) => n === 4 ? `var(--c${[1,2,4,5][k]})` : color(k);
+// Indicators without WHO thresholds: 5 equal-width bins of the regional range, no severity labels
+function mapScale(){
+  const def = indDef();
+  if (def.cuts){ const n = def.cuts.length + 1; return {who:true, n, fill:p => classColor(cls(p, def.cuts), n)}; }
+  const ps = regionRows().map(r=>r.p), lo = Math.min(...ps), hi = Math.max(...ps), w = (hi-lo)/5 || 1;
+  const cuts = [1,2,3,4].map(i => lo + w*i);
+  return {who:false, n:5, lo, hi, cuts, fill:p => color(cls(p, cuts))};
+}
+const ageDef = () => AGES.find(a=>a.id===state.age);
+
+// Indicator colors for Charts 2 and 3 only (the map and ranking keep the red severity scale).
+// --k4 = indicator color (selected region in Chart 2, malnourished group in Chart 3); comparisons use neutral gray (--nat)
+const RAMPS = {
+  stunting:    ["#deebf7","#9ecae1","#5a9fd4","#2c6fb7","#173f78"],   // blue
+  wasting:     ["#fde5cc","#f9b878","#ef8a35","#c9621a","#8a3c0b"],   // orange
+  underweight: ["#d4f0eb","#8fd3c6","#3fb3a0","#1b8a78","#0d564b"],   // teal
+  overweight:  ["#ebe2f5","#c7b0e3","#9c7bcc","#7b4fb3","#4c2a7a"],   // purple
+  ced:         ["#fbf0d0","#f0d38a","#dcae4a","#b8862a","#7a5714"],   // amber
+};
+function applyRamp(){
+  // Chart 3's colored bar stays blue for every indicator
+  document.documentElement.style.setProperty("--k4", RAMPS.stunting[3]);
+}
+const CLASSES = ["Very low","Low","Medium","High","Very high"];
+
+// Same order as DATA.nutrients (Total_Ener, Total_Prot, ... Total_VitC)
+const NUTRIENTS = [
+  {id:"ener", label:"Energy", unit:"kcal/day"},
+  {id:"prot", label:"Protein", unit:"g/day"},
+  {id:"cho", label:"Carbohydrates", unit:"g/day"},
+  {id:"fat", label:"Fat", unit:"g/day"},
+  {id:"calc", label:"Calcium", unit:"mg/day"},
+  {id:"iron", label:"Iron", unit:"mg/day"},
+  {id:"vita", label:"Vitamin A", unit:"µg RE/day"},
+  {id:"vitc", label:"Vitamin C", unit:"mg/day"},
+];
+
+const state = {age:"ado", ind:"stunting", sex:"both", region:null, hover:null, cmp:"regional"};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs={}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const fmt = (v, d=1) => v == null || isNaN(v) ? "–" : v.toFixed(d);
+
+/* ---------- data lookups ---------- */
+// place = "PH" or a region code; sex = "both" | "m" | "f"
+const P = (place, sex) => DATA.prev[state.age][state.ind][place][sex];
+function prevFor(place, sex){ const [p, n] = P(place, sex).all; return {p, n}; }
+function national(sex){ return prevFor("PH", sex); }
+const dietFor = (status, place, sex) => DATA.diet[state.age][status][place][sex];   // [[means], n]
+function fillIndicators(){
+  const sel = $("#indSel"), list = INDICATORS[state.age];
+  sel.innerHTML = "";
+  list.forEach(i => sel.add(new Option(i.label, i.id)));
+  if (!list.some(i=>i.id===state.ind)) state.ind = list[0].id;
+  sel.value = state.ind;
+}
+function indDef(){ return INDICATORS[state.age].find(i=>i.id===state.ind); }
+function cls(p, cuts){ let k=0; while (k<cuts.length && p>=cuts[k]) k++; return k; }
+function color(k){ return `var(--c${k+1})`; }
+function regionRows(){
+  return REGIONS.map(r => ({code:r[0], short:r[1], name:r[2], ...prevFor(r[0], state.sex)}))
+                .sort((a,b)=>b.p-a.p);
+}
+function selRow(){ return state.region ? regionRows().find(r=>r.code===state.region) : null; }
+const sexLabel = () => ({both:"both sexes", m:"male", f:"female"})[state.sex];
+
+/* ---------- controls ---------- */
+function buildControls(){
+  const ageSeg = $("#ageSeg");
+  AGES.forEach(a => {
+    const b = document.createElement("button");
+    b.type="button"; b.textContent=a.label; b.dataset.v=a.id;
+    b.setAttribute("aria-pressed", a.id===state.age);
+    b.onclick = () => { state.age=a.id; fillIndicators(); render(); };
+    ageSeg.appendChild(b);
+  });
+  $("#sexSeg").querySelectorAll("button").forEach(b => b.onclick = () => {
+    state.sex = b.dataset.v;
+    $("#sexSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b));
+    render();
+  });
+  const indSel = $("#indSel");
+  fillIndicators();
+  indSel.onchange = () => { state.ind = indSel.value; render(); };
+  const regSel = $("#regSel");
+  regSel.add(new Option("Philippines (all regions)", ""));
+  REGIONS.forEach(r => regSel.add(new Option(r[2], r[0])));
+  regSel.onchange = () => { state.region = regSel.value || null; render(); };
+  $("#cmpSel").onchange = e => { state.cmp = e.target.value; fitLayout(); };
+  $("#resetBtn").onclick = () => { state.region = null; render(); };
+}
+
+/* ---------- MAP ---------- */
+let mapSvg, pathEls = {};
+function buildMap(){
+  mapSvg = el("svg", {viewBox:`0 0 ${GEO.w} ${GEO.h}`, role:"img", "aria-label":"Choropleth map of Philippine regions"});
+  for (const code in GEO.regions){
+    const g = GEO.regions[code];
+    const p = el("path", {d:g.d, class:"reg", "data-code":code}, mapSvg);
+    pathEls[code] = p;
+    p.setAttribute("tabindex","0");
+    p.addEventListener("mousemove", e => { setHover(code); const r = regionRows().find(x=>x.code===code); tip(e, `<b>${r.name}</b><br>${fmt(r.p)}% · n = ${r.n}${r.n<300?" · small sample":""}<br><span style="opacity:.75">Click to select</span>`); });
+    p.addEventListener("mouseleave", () => { setHover(null); hideTip(); });
+    p.addEventListener("click", () => { state.region = state.region===code ? null : code; render(); });
+    p.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" "){ e.preventDefault(); p.dispatchEvent(new Event("click")); }});
+  }
+  // Permanent NCR callout: NCR is too small to find on the map without it
+  const n = GEO.regions["1300000000"];
+  ncrG = el("g", {}, mapSvg);
+  el("line", {x1:n.cx+3, y1:n.cy, x2:n.cx+70, y2:n.cy-40, stroke:"var(--muted)", "stroke-width":1}, ncrG);
+  ncrText = el("text", {x:n.cx+73, y:n.cy-42, class:"maplbl ncr"}, ncrG);
+  ncrText.textContent = "NCR";
+  // Callout for the selected region
+  selG = el("g", {}, mapSvg);
+  $("#map").appendChild(mapSvg);
+}
+let ncrG, ncrText, selG;
+function raiseLabels(){ mapSvg.appendChild(ncrG); mapSvg.appendChild(selG); }
+function renderSelLabel(){
+  selG.innerHTML = "";
+  const sel = selRow();
+  ncrText.textContent = sel && sel.code === "1300000000" ? `NCR · ${fmt(sel.p)}%` : "NCR";
+  ncrText.classList.toggle("on", !!sel && sel.code === "1300000000");
+  if (!sel || sel.code === "1300000000") return;
+  const g = GEO.regions[sel.code], W = GEO.w, label = `${regShort(sel)} · ${fmt(sel.p)}%`;
+  let x2, y2, tx, anchor;
+  if (g.cx < 300){ x2 = g.cx - 60; y2 = g.cy - 30; tx = x2 - 4; anchor = "end"; }
+  else if (g.cx + 190 < W){ x2 = g.cx + 60; y2 = g.cy - 30; tx = x2 + 4; anchor = "start"; }
+  else { x2 = Math.min(g.cx + 25, W - 12); y2 = g.cy - 60; tx = W - 6; anchor = "end"; }
+  el("line", {x1:g.cx, y1:g.cy, x2, y2, stroke:"var(--ink)", "stroke-width":1.2}, selG);
+  el("circle", {cx:g.cx, cy:g.cy, r:3, fill:"var(--ink)"}, selG);
+  const t = el("text", {x:tx, y:y2 - 4, "text-anchor":anchor, class:"maplbl on"}, selG);
+  t.textContent = label;
+}
+function renderMap(){
+  const def = indDef(), rows = regionRows(), sc = mapScale();
+  rows.forEach(r => {
+    const p = pathEls[r.code]; if (!p) return;
+    p.setAttribute("fill", sc.fill(r.p));
+    p.classList.toggle("sel", r.code===state.region);
+    p.setAttribute("aria-label", `${r.name}: ${fmt(r.p)}%`);
+  });
+  if (state.region) pathEls[state.region].parentNode.appendChild(pathEls[state.region]);
+  renderSelLabel(); raiseLabels();
+  mapSvg.classList.toggle("dim", !!state.region);
+  $("#mapSub").innerHTML = `${def.label.split(" (")[0]}, ${ageDef().noun}, ${sexLabel()} (%, survey-weighted)`;
+  let leg;
+  if (sc.who){
+    const c = def.cuts, labels = def.labels || CLASSES;
+    const ranges = [`< ${c[0]}`, ...c.slice(1).map((v,i)=>`${c[i]}–${v}`), `≥ ${c[c.length-1]}`];
+    leg = `<span><b>WHO severity level (${def.who}):</b></span>` +
+      labels.map((l,i)=>`<span><i style="background:${classColor(i, sc.n)}"></i>${l} ${ranges[i]}%</span>`).join("");
+    $("#mapGuide").innerHTML = `<b>How to read:</b> darker color = higher prevalence, rated using WHO severity levels. The dashed line is the Philippines average.`;
+  } else {
+    const b = [sc.lo, ...sc.cuts, sc.hi];
+    leg = `<span><b>Prevalence % (relative scale, no WHO severity level):</b></span>` +
+      [0,1,2,3,4].map(i=>`<span><i style="background:${color(i)}"></i>${fmt(b[i])}–${fmt(b[i+1])}%</span>`).join("");
+    $("#mapGuide").innerHTML = `<b>How to read:</b> darker color = higher prevalence. WHO has no severity levels for this indicator, so colors only compare regions with each other. The dashed line is the Philippines average.`;
+  }
+  $("#legend").innerHTML = leg +
+    `<span class="bnote">Boundaries as of 2023 NNS: Negros Occidental in Region VI; Negros Oriental and Siquijor in Region VII</span>`;
+}
+function setHover(code){
+  state.hover = code;
+  Object.entries(pathEls).forEach(([c,p]) => p.classList.toggle("hl", c===code));
+  if (code && pathEls[code]) pathEls[code].parentNode.appendChild(pathEls[code]);
+  if (state.region && pathEls[state.region]) pathEls[state.region].parentNode.appendChild(pathEls[state.region]);
+  if (selG) raiseLabels();
+  document.querySelectorAll(".rank-row").forEach(r => r.classList.toggle("hl", r.dataset.code===code));
+}
+
+/* ---------- RANK ---------- */
+function renderRank(){
+  const def = indDef(), rows = regionRows(), nat = national(state.sex, state.ind), sc = mapScale();
+  const max = Math.max(...rows.map(r=>r.p), nat.p) * 1.08;
+  // The national line always uses the same age group, indicator and sex as the regional bars
+  let html = `<div class="rank-head"><span>Region</span><span>Prevalence %</span></div>
+    <div class="rank-cap"><span class="lbl"><span class="dash"></span>Philippines average</span><span class="val">${fmt(nat.p)}</span></div>
+    <div class="muted" style="font-size:12px;padding:0 4px 8px;margin-top:-6px">${def.short}, ${ageDef().noun}, ${sexLabel()}</div>`;
+  rows.forEach(r => {
+    html += `<div class="rank-row${r.code===state.region?" sel":""}" data-code="${r.code}" tabindex="0" role="button" aria-label="${r.name} ${fmt(r.p)} percent">
+      <span>${r.short}${r.n<300?'<span class="small" title="n &lt; 300">●</span>':""}</span>
+      <span class="bar"><i style="width:${r.p/max*100}%;background:${sc.fill(r.p)}"></i><span class="nat" style="left:${nat.p/max*100}%"></span></span>
+      <span class="val">${fmt(r.p)}</span></div>`;
+  });
+  const box = $("#rank"); box.innerHTML = html;
+  box.querySelectorAll(".rank-row").forEach(row => {
+    const code = row.dataset.code;
+    row.onmouseenter = () => setHover(code);
+    row.onmouseleave = () => setHover(null);
+    row.onclick = () => { state.region = state.region===code ? null : code; render(); };
+    row.onkeydown = e => { if (e.key==="Enter"||e.key===" "){ e.preventDefault(); row.click(); } };
+  });
+}
+
+/* ---------- CHART 1 ---------- */
+// Category colors for the group chart (reviewer's scheme): sex blue/pink, age greens,
+// urban indigo / rural coral, wealth oranges from poorest (darkest) to richest (lightest)
+const GROUP_COLORS = {
+  sex:    ["#4a7fd4", "#e26aa7"],
+  age:    ["#9be3a0", "#3cc15a", "#1f8a3a"],
+  res:    ["#7b7ff2", "#ff7f6e"],   // urban indigo, rural coral
+  wealth: ["#b5550f", "#f07c1b", "#f6a05a", "#f8c28f", "#fde8d4"],
+};
+// Group bars for one place ("PH" or a region code). Age, residence and wealth follow the Sex filter;
+// the Sex panel always shows both sexes.
+function groupData(place){
+  const S = state.sex, cur = P(place, S), B = ageDef().bands, C = GROUP_COLORS;
+  const mk = (l, [v, n], c, s) => ({l, v, n, c, s});
+  return [
+    {g:"SEX", items:[mk("Male", P(place,"m").all, C.sex[0], "m"), mk("Female", P(place,"f").all, C.sex[1], "f")]},
+    {g:"RESIDENCE", items:[mk("Urban", cur.res[0], C.res[0]), mk("Rural", cur.res[1], C.res[1])]},
+    {g:"AGE GROUP", items: cur.age.map((a,i) => mk(B[i], a, C.age[i]))},
+    {g:"WEALTH QUINTILE", items: cur.wealth.map((a,i) => mk(["Q1 poorest","Q2","Q3","Q4","Q5 richest"][i], a, C.wealth[i]))},
+  ];
+}
+function renderChart1(){
+  const def = indDef(), sel = selRow();
+  const nat = groupData("PH");
+  const reg = sel ? groupData(sel.code) : null;
+  $("#c1Sub").textContent = `${def.label.split(" (")[0]} prevalence (%), ${ageDef().noun}, ${sexLabel()}`;
+  $("#c1Key").textContent = sel
+    ? `Colored bar = ${sel.name} · Gray bar = Philippines`
+    : "Colored bars = Philippines. Select a region on the map to compare it with the national figure.";
+
+  const W = Math.max(400, $("#chart1").clientWidth || 520), labW = 92, padR = 44, gap = 3, grpH = 24;
+  const nRows = nat.reduce((a,g)=>a+g.items.length,0), fixedH = 22 + nat.length*grpH + 8;
+  // Rows stretch (up to a limit) so the chart fills the height fitLayout() gives it
+  let rowH = sel ? 30 : 20;
+  if (fit.c1H) rowH = Math.min(sel ? 46 : 40, Math.max(rowH, (fit.c1H - fixedH) / nRows));
+  const barH = sel ? Math.min(14, (rowH - 9 - gap) / 2) : Math.min(20, rowH - 11);
+  const H = fixedH + nRows*rowH;
+  const all = nat.flatMap(g=>g.items.map(i=>i.v||0)).concat(reg?reg.flatMap(g=>g.items.map(i=>i.v||0)):[], 1);
+  const step = niceStep(Math.max(...all));
+  const max = Math.ceil(Math.max(...all)/step)*step;
+  const x = v => labW + v/max*(W-labW-padR);
+  const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":"Prevalence by population group"});
+  const grid = el("g", {class:"grid"}, svg);
+  for (let t=0; t<=max+1e-9; t+=step){
+    el("line", {x1:x(t), x2:x(t), y1:16, y2:H-6}, grid);
+    const tx = el("text", {x:x(t), y:11, "text-anchor":"middle", class:"ax"}, svg); tx.textContent = `${+t.toFixed(1)}%`;
+  }
+  let y = 22;
+  nat.forEach((g, gi) => {
+    y += grpH;
+    const gt = el("text", {x:0, y:y-7, class:"grp"}, svg); gt.textContent = g.g;
+    g.items.forEach((it, ii) => {
+      const ri = reg ? reg[gi].items[ii] : null, rv = ri ? ri.v || 0 : null;
+      const lt = el("text", {x:labW-8, y:y + (reg? barH+gap/2 : barH/2) + 4, "text-anchor":"end", "font-size":12.5}, svg);
+      if (it.s && state.sex !== "both"){ if (it.s === state.sex) lt.setAttribute("font-weight", 700); else lt.setAttribute("class", "ax"); }
+      lt.textContent = it.l;
+      let by = y;
+      // hatched = small sample (fewer than SMALL_GROUP people)
+      if (reg){
+        drawBar(svg, x(0), by, x(rv)-x(0), barH, it.c, ri.n < SMALL_GROUP);
+        const vt = el("text", {x:x(rv)+4, y:by+barH-1, "font-size":11, "font-weight":700}, svg); vt.textContent = fmt(ri.v) + (ri.n < SMALL_GROUP ? ` (n=${ri.n})` : "");
+        by += barH + gap;
+      }
+      // National bar: gray when a region is selected, otherwise it carries the category color
+      const nv = it.v || 0;
+      drawBar(svg, x(0), by, x(nv)-x(0), barH, reg ? "var(--nat)" : it.c, it.n < SMALL_GROUP);
+      const nt = el("text", {x:x(nv)+4, y:by+barH-1, "font-size":11, class:"ax"}, svg); nt.textContent = fmt(it.v) + (it.n < SMALL_GROUP ? ` (n=${it.n})` : "");
+      y += rowH;
+    });
+  });
+  const box = $("#chart1"); box.innerHTML = ""; box.appendChild(svg);
+  renderC1Insights();
+}
+
+// Plain-language insights for Chart 1 (population groups), from the numbers currently shown
+function renderC1Insights(){
+  const box = $("#c1Insights");
+  const def = indDef(), sel = selRow();
+  const nat = groupData("PH"), cur = sel ? groupData(sel.code) : nat;
+  const place = sel ? regShort(sel) : "the Philippines";
+  const ok = i => i.v != null && !isNaN(i.v) && i.n >= SMALL_GROUP;
+  const lab = (gname, i) => gname === "SEX" ? i.l.toLowerCase() + "s"
+    : gname === "RESIDENCE" ? i.l.toLowerCase() + " residents"
+    : gname === "WEALTH QUINTILE" ? i.l + " households" : `the ${i.l} age group`;
+  const p = v => v.toFixed(1) + "%";
+  const grp = n => cur.find(g => g.g === n).items;
+  const out = [];
+  const flat = cur.flatMap(g => g.items.filter(ok).map(i => ({...i, gname:g.g}))).sort((a, b) => b.v - a.v);
+  const hasSmall = cur.some(g => g.items.some(i => i.v != null && i.n < SMALL_GROUP));
+  const head = `<summary>Key insights · population groups</summary>`;
+  if (flat.length < 2){ box.innerHTML = head + `<ul><li>Too few people in these groups to describe differences reliably.</li></ul>`; return; }
+  const natOf = x => nat.find(g => g.g === x.gname).items.find(i => i.l === x.l);
+  const [t1, t2] = flat;
+  out.push(`<b>Most affected:</b> ${lab(t1.gname, t1)} (${p(t1.v)}), followed by ${lab(t2.gname, t2)} (${p(t2.v)}).` + (sel ? ` Nationally, the same groups are at ${p(natOf(t1).v)} and ${p(natOf(t2).v)}.` : ""));
+  const w = grp("WEALTH QUINTILE"), q1 = w[0], q5 = w[w.length-1];
+  if (ok(q1) && ok(q5)){
+    const d = q1.v - q5.v;
+    out.push(Math.abs(d) < 1 ? `<b>Wealth:</b> little difference between the poorest (${p(q1.v)}) and richest (${p(q5.v)}) households.`
+      : `<b>Wealth gap:</b> prevalence is higher in the ${d > 0 ? "poorest (Q1)" : "richest (Q5)"} households (${p(d > 0 ? q1.v : q5.v)} vs ${p(d > 0 ? q5.v : q1.v)}).`);
+  }
+  const [u, r] = grp("RESIDENCE");
+  if (ok(u) && ok(r)){
+    const d = r.v - u.v;
+    out.push(Math.abs(d) < 1 ? `<b>Residence:</b> similar in urban (${p(u.v)}) and rural (${p(r.v)}) areas.`
+      : `<b>Residence:</b> higher among ${d > 0 ? "rural" : "urban"} residents (${p(d > 0 ? r.v : u.v)} vs ${p(d > 0 ? u.v : r.v)}).`);
+  }
+  const [m, f] = grp("SEX");
+  if (ok(m) && ok(f)){
+    const d = m.v - f.v;
+    out.push(Math.abs(d) < 1 ? `<b>Sex:</b> similar for males (${p(m.v)}) and females (${p(f.v)}).`
+      : `<b>Sex:</b> higher among ${d > 0 ? "males" : "females"} (${p(d > 0 ? m.v : f.v)} vs ${p(d > 0 ? f.v : m.v)}).`);
+  }
+  const ages = grp("AGE GROUP").filter(ok).sort((a, b) => b.v - a.v);
+  if (ages.length > 1 && ages[0].v - ages.at(-1).v >= 2)
+    out.push(`<b>Age:</b> highest in the ${ages[0].l} group (${p(ages[0].v)}) and lowest in the ${ages.at(-1).l} group (${p(ages.at(-1).v)}).`);
+  if (sel){
+    const above = flat.filter(x => x.v - natOf(x).v >= 2).slice(0, 3);
+    out.push(above.length ? `<b>Above the national level in ${place}:</b> ${above.map(x => `${lab(x.gname, x)} (${p(x.v)} vs ${p(natOf(x).v)})`).join("; ")}.`
+      : `<b>Compared with the country:</b> no group in ${place} is notably above its national level.`);
+  }
+  if (hasSmall) out.push(`<b>Caution:</b> groups with fewer than ${SMALL_GROUP} people (hatched bars) are left out of these insights.`);
+  box.innerHTML = head + `<ul>${out.map(t => `<li>${t}</li>`).join("")}</ul>`;
+}
+function drawBar(svg, x, y, w, h, fill, hatched, opacity=1){
+  // thin outline keeps very light bars (e.g. Q5 richest) visible on a light background
+  el("rect", {x, y, width:Math.max(w,0), height:h, rx:2, fill, opacity, stroke:"var(--muted)", "stroke-opacity":.35, "stroke-width":.75}, svg);
+  if (hatched){
+    el("rect", {x, y, width:Math.max(w,0), height:h, rx:2, fill:"url(#c1hatch)"}, svg);
+  }
+}
+function niceStep(m){ const raw = m/4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw/p; return (f<1.5?1:f<3?2:f<7?5:10)*p; }
+
+/* ---------- CHART 2 ---------- */
+const regShort = r => ["NCR","CAR","BARMM"].includes(r.short) ? r.short : "Region " + r.short;
+function renderChart2(){
+  const sel = selRow(), def = indDef();
+  const place = sel ? regShort(sel) : "Philippines";
+  // Comparison options: within the selected region, or against the Philippines (normal or same status group)
+  const CMP = sel ? {
+    regional: {label:`Within ${place}: normal group`, seed:sel.code, status:"normal", l1:place, l2:"Normal"},
+    national: {label:"Philippines: normal group", seed:"PH", status:"normal", l1:"Philippines", l2:"Normal"},
+    natsame:  {label:`Philippines: ${def.short.toLowerCase()} group`, seed:"PH", status:state.ind, l1:"Philippines", l2:def.short},
+  } : {
+    national: {label:"Philippines: normal group", seed:"PH", status:"normal", l1:"Philippines", l2:"Normal"},
+  };
+  const cmpSel = $("#cmpSel");
+  cmpSel.innerHTML = "";
+  for (const k in CMP) cmpSel.add(new Option(CMP[k].label, k));
+  const cmpKey = CMP[state.cmp] ? state.cmp : Object.keys(CMP)[0];
+  cmpSel.value = cmpKey; cmpSel.disabled = !sel;
+  const C = CMP[cmpKey];
+  $("#c2Hint").hidden = !!sel;
+  const grpName = `${place} · ${def.short}`;
+  const cmpPlace = C.l1;
+  // Survey-weighted mean intake of the selected group and the comparison group (Sex filter applies)
+  const [gMeans, gN] = dietFor(state.ind, sel ? sel.code : "PH", state.sex);
+  const [cMeans, cN] = dietFor(C.status, C.seed, state.sex);
+  $("#c2GrpKey").textContent = `${grpName} (n = ${gN.toLocaleString()})`;
+  $("#c2CmpKey").textContent = `${C.l1} · ${C.l2} (n = ${cN.toLocaleString()})`;
+
+  const box = $("#chart2"); box.innerHTML = "";
+  if (!gMeans || !cMeans){
+    box.innerHTML = `<p class="muted" style="margin:0">No dietary data for this group${state.sex !== "both" ? " and sex" : ""}.</p>`;
+    $("#c2Insights").hidden = true;
+    return;
+  }
+  renderC2Insights(gMeans, cMeans, gN, cN, cmpKey, sel, place);
+  // Small multiples: one panel per nutrient, colored bar = selected group, gray bar = comparison group.
+  // Panel height (fit.c2H) is set by fitLayout() so the tab fills the column next to the map.
+  const cs = getComputedStyle(box), cols = cs.gridTemplateColumns.split(" ").length || 2, cg = parseFloat(cs.columnGap) || 10;
+  const W = box.clientWidth ? Math.floor((box.clientWidth - (cols-1)*cg) / cols) - 22 : 220;
+  const narrow = W < 170;   // narrow panels: bar names come from the legend above, not under each bar
+  const H = fit.c2H, base = narrow ? H - 6 : H - 38, top = 18, bw = Math.min(64, W*0.32), gap = Math.min(10, W*0.06);
+  // Panel order: most negative % first (biggest shortfall) to most positive.
+  // Overweight is reversed (most positive first), since eating more is the concern there.
+  const pct = i => (gMeans[i]/cMeans[i] - 1) * 100;
+  const order = NUTRIENTS.map((_, i) => i).sort((i, j) => state.ind === "overweight" ? pct(j) - pct(i) : pct(i) - pct(j));
+  order.forEach(ni => { const nut = NUTRIENTS[ni];
+    const a = gMeans[ni], b = cMeans[ni];
+    const diff = (a/b - 1) * 100;
+    const panel = document.createElement("div"); panel.className = "panel";
+    // narrow panels: unit moves next to the % so every panel header is the same height and bars line up
+    panel.innerHTML = `<div class="ph"><b>${nut.label}</b>${narrow ? "" : `<span class="muted">${nut.unit}</span>`}</div>
+      ${narrow ? `<div class="ph" style="flex-wrap:nowrap">` : ""}<span class="diff ${diff < 0 ? "lo" : "hi"}" title="${diff > 0 ? "+" : ""}${diff.toFixed(0)}% vs ${C.l1} ${C.l2.toLowerCase()}">${diff > 0 ? "+" : ""}${diff.toFixed(0)}%${narrow ? "" : ` vs ${C.l1} ${C.l2.toLowerCase()}`}</span>${narrow ? `<span class="muted">${nut.unit}</span></div>` : ""}`;
+    const max = Math.max(a, b) * 1.12;
+    const y = v => base - v/max*(base-top);
+    const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":`${nut.label}: ${grpName} ${fmtN(a)}, ${C.l1} ${C.l2} ${fmtN(b)} ${nut.unit}`});
+    el("line", {x1:4, x2:W-4, y1:base, y2:base, stroke:"var(--line)", "stroke-width":1}, svg);
+    const x0 = (W - (bw*2 + gap)) / 2;
+    [[a, "var(--k4)", place, def.short, gN], [b, "var(--nat)", C.l1, C.l2, cN]].forEach(([v, fill, l1, l2, n], i) => {
+      const x = x0 + i*(bw+gap);
+      el("rect", {x, y:y(v), width:bw, height:base-y(v), rx:3, fill}, svg);
+      if (n < SMALL_DIET) el("rect", {x, y:y(v), width:bw, height:base-y(v), rx:3, fill:"url(#c1hatch)"}, svg);
+      const vt = el("text", {x:x+bw/2, y:y(v)-5, "text-anchor":"middle", "font-size":12.5, "font-weight":700}, svg); vt.textContent = fmtN(v);
+      if (narrow) return;
+      const t1 = el("text", {x:x+bw/2, y:base+15, "text-anchor":"middle", "font-size":11.5, "font-weight":600}, svg); t1.textContent = l1;
+      const t2 = el("text", {x:x+bw/2, y:base+29, "text-anchor":"middle", "font-size":11, class:"ax"}, svg); t2.textContent = l2;
+    });
+    panel.appendChild(svg);
+    box.appendChild(panel);
+  });
+}
+// Plain-language insights for Chart 3, written from the numbers currently shown
+function renderC2Insights(a, b, gN, cN, cmpKey, sel, place){
+  const def = indDef(), noun = ageDef().noun;
+  const sexW = {both:"", m:"male ", f:"female "}[state.sex];
+  const where = place === "Philippines" ? "the Philippines" : place;
+  const grp = `${def.short.toLowerCase()} ${sexW}${noun} in ${where}`;
+  const cmp = cmpKey === "regional" ? `the normal group in ${where}`
+            : cmpKey === "natsame" ? `${def.short.toLowerCase()} ${sexW}${noun} nationally`
+            : "the normal group nationally";
+  const name = x => x.n.label.replace(/^[A-Z][a-z]/, s => s.toLowerCase());
+  const pct = v => `${Math.abs(v).toFixed(0)}%`;
+  const join = arr => arr.length < 2 ? arr.join("") : arr.slice(0,-1).join(", ") + " and " + arr.at(-1);
+  const d = NUTRIENTS.map((n,i) => ({n, v:(a[i]/b[i]-1)*100})).sort((x,y) => x.v - y.v);
+  const lower = d.filter(x => x.v <= -5), higher = d.filter(x => x.v >= 5).reverse(), same = d.filter(x => Math.abs(x.v) < 5);
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const out = [];
+
+  if (lower.length)
+    out.push(`<b>Biggest gap:</b> ${cap(grp)} take in <b>${pct(lower[0].v)} less ${name(lower[0])}</b> than ${cmp}` +
+      (lower[1] ? `, followed by ${name(lower[1])} (${pct(lower[1].v)} less).` : "."));
+  if (higher.length === 1)
+    out.push(`<b>Higher intake:</b> ${lower.length ? "they" : cap(grp)} take in <b>${pct(higher[0].v)} more ${name(higher[0])}</b>${lower.length ? "" : ` than ${cmp}`}.`);
+  else if (higher.length)
+    out.push(`<b>Higher intake:</b> ${lower.length ? "they" : cap(grp)} take in more ${join(higher.map(name))}${lower.length ? "" : ` than ${cmp}`}` +
+      ` (up to <b>${pct(higher[0].v)} more</b>, for ${name(higher[0])}).`);
+  const sameTxt = same.length ? `${join(same.map(name))} ${same.length > 1 ? "are" : "is"} about the same (within 5%)` : "";
+  out.push(`<b>Overall:</b> ` + (lower.length
+    ? `intake is lower for ${lower.length} of ${d.length} nutrients${sameTxt ? "; " + sameTxt : ""}.`
+    : `no nutrient is clearly lower${sameTxt ? "; " + sameTxt : ""}.`));
+
+  const e = d.find(x => x.n.id === "ener").v;
+  if (e <= -5) out.push(`<b>What it suggests:</b> energy is also lower, so this group may be eating <b>less food overall</b>, not only missing specific nutrients.`);
+  else if (e >= 5) out.push(`<b>What it suggests:</b> energy intake is higher, which fits a pattern of <b>eating more overall</b>.`);
+  else if (lower.length) out.push(`<b>What it suggests:</b> energy is about the same, so the gap is more about <b>diet quality</b> (what they eat) than how much.`);
+
+  // Regional view: is the biggest gap specific to this region, or found nationwide?
+  if (sel && cmpKey === "regional" && lower.length){
+    const [pg] = dietFor(state.ind, "PH", state.sex), [pn] = dietFor("normal", "PH", state.sex);
+    const i = NUTRIENTS.indexOf(lower[0].n), nv = (pg[i]/pn[i]-1)*100, diff = lower[0].v - nv;
+    const how = Math.abs(diff) < 3 ? "similar to" : diff < 0 ? "wider than" : "narrower than";
+    out.push(`<b>Compared with the country:</b> the ${name(lower[0])} gap here (${pct(lower[0].v)} less) is ${how} the national gap (${nv < 0 ? pct(nv) + " less" : pct(nv) + " more"}).`);
+  }
+  if (Math.min(gN, cN) < SMALL_DIET)
+    out.push(`<b>Caution:</b> based on only ${Math.min(gN, cN)} people, so these differences may not be reliable.`);
+
+  const boxI = $("#c2Insights"); boxI.hidden = false;
+  boxI.innerHTML = `<summary>Key insights · dietary intake</summary><ul>${out.map(t => `<li>${t}</li>`).join("")}</ul>`;
+}
+const fmtN = v => v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1);
+
+/* ---------- tooltip ---------- */
+const tipEl = $("#tip");
+function tip(e, html){ tipEl.innerHTML = html; tipEl.style.opacity = 1;
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tipEl.style.left = x+"px"; tipEl.style.top = y+"px"; }
+function hideTip(){ tipEl.style.opacity = 0; }
+
+/* ---------- fit: no dead space beside the map ---------- */
+// Wide screens only: the active tab's chart grows to the height of the map column; if the tab is
+// still taller (e.g. insights open), the ranking rows get extra padding so the map column matches.
+const fit = {c1H:0, c2H:140};
+function fitLayout(){
+  const left = $(".leftcol"), side = $(".side"), root = document.documentElement.style;
+  root.setProperty("--rowpad", "0px");
+  fit.c1H = 0; fit.c2H = 140;
+  renderChart1(); renderChart2();
+  if (!matchMedia("(min-width:1061px)").matches) return;
+  const tab2 = !$("#panel2").hidden;
+  const chart = tab2 ? $("#chart2") : $("#chart1");
+  const extra = left.getBoundingClientRect().height - side.getBoundingClientRect().height;
+  if (extra > 0){
+    if (tab2){ const rows = Math.ceil(chart.children.length / (getComputedStyle(chart).gridTemplateColumns.split(" ").length || 1));
+               fit.c2H = Math.min(320, 140 + extra / Math.max(rows, 1)); renderChart2(); }
+    else { fit.c1H = chart.getBoundingClientRect().height + extra; renderChart1(); }
+  }
+  const short = side.getBoundingClientRect().height - left.getBoundingClientRect().height;
+  if (short > 1) root.setProperty("--rowpad", `${short / 2 / REGIONS.length}px`);
+}
+
+/* ---------- render ---------- */
+function render(){
+  applyRamp();
+  $("#ageSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.v===state.age));
+  $("#regSel").value = state.region || "";
+  renderMap(); renderRank(); fitLayout();
+}
+
+// shared hatch pattern for small-sample bars
+(function(){
+  const s = el("svg", {width:0, height:0, style:"position:absolute"}); const d = el("defs", {}, s);
+  const p = el("pattern", {id:"c1hatch", width:5, height:5, patternUnits:"userSpaceOnUse", patternTransform:"rotate(45)"}, d);
+  el("line", {x1:0, y1:0, x2:0, y2:5, stroke:"var(--surface)", "stroke-width":1.6, opacity:.55}, p);
+  document.body.appendChild(s);
+})();
+
+buildControls(); buildMap(); render();
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(fitLayout, 150); });
+// opening/closing a guide or insights box changes heights, so refit
+document.addEventListener("toggle", () => fitLayout(), true);
+if (document.fonts) document.fonts.ready.then(fitLayout);
+
+// tabs
+(function(){
+  const tabs=[...document.querySelectorAll('.tabs [role="tab"]')];
+  function sel(t){
+    tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!on;});
+    document.documentElement.dataset.tab = t.id === 'tab2' ? '2' : '1';
+    fitLayout();
+  }
+  tabs.forEach((b,i)=>{
+    b.addEventListener('click',()=>sel(b));
+    b.addEventListener('keydown',e=>{
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];sel(n);n.focus();}
+    });
+  });
+})();
+</script>
